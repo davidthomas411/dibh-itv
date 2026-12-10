@@ -57,7 +57,7 @@ for i in range(3):
     for j in range(len(cols)):
         if np.isfinite(T[i, j]): ax.text(j, i, f"{T[i, j]:.1f}", ha="center", va="center", fontsize=9.5, weight="bold" if cols[j] == "All" else "normal")
 ax.set_xticks(range(len(cols))); ax.set_xticklabels(["Learn2Reg", "COPD-\ngene", "TCIA", "All"], fontsize=7); ax.set_yticks(range(3)); ax.set_yticklabels([GNAME[k].capitalize() for k in LOBES], fontsize=8); ax.tick_params(length=0)
-ax.set_title(f"Largest surrogate window (mm) for\na {MARGIN:.0f} mm tumor margin", fontsize=8.5, pad=4)
+ax.set_title(f"Largest breathing surrogate window (mm)\nthat keeps tumor displacement within {MARGIN:.0f} mm", fontsize=8, pad=4, loc="right")
 for sp_ in ax.spines.values(): sp_.set_visible(False)
 ax.text(-0.60, 1.26, "C", transform=ax.transAxes, fontsize=12, weight="bold", va="top")
 info["window_table"] = {GNAME[k]: {c: round(float(T[i, j]), 1) for j, c in enumerate(cols)} for i, k in enumerate(LOBES)}; info["ratio_median"] = {f"{k}|{c}": round(v, 2) for (k, c), v in med.items()}
@@ -90,7 +90,7 @@ for k_, (M, sil, wd, xl) in enumerate(((proj(ix, iz, NG[0], NG[2]), shape.any(ax
     for sp_ in ax.spines.values(): sp_.set_visible(False)
     if k_ == 0: ax.set_ylabel("Caudal                    Cranial", fontsize=8); ax.text(-0.14, 0.99, "D", transform=ax.transAxes, fontsize=12, weight="bold", va="top")
 cax = fig.add_axes([0.865, 0.12, 0.014, 0.30]); cb = fig.colorbar(im2, cax=cax, extend="max"); cb.ax.tick_params(labelsize=7.5)
-cax.set_title(f"Largest surrogate\nwindow (mm) for a\n{MARGIN:.0f} mm tumor margin", fontsize=7.5, pad=5)
+cax.set_title(f"Largest breathing\nsurrogate window (mm)\nthat keeps tumor\ndisplacement within {MARGIN:.0f} mm", fontsize=7.5, pad=5)
 fig.savefig(out / "fig4.png", dpi=200); plt.close(fig)
 info.update(cases_total=int(len(A)), cases_used=int(ncase), used_by_dataset=OK.groupby("dataset").size().to_dict(), stage=A.groupby(["dataset", "stage"]).size().to_dict().__str__(), locations=int(len(L)),
             marker_median=A[A.excluded == ""].groupby("dataset").marker.median().round(1).to_dict(),

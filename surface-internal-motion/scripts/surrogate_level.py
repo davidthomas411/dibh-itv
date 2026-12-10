@@ -31,7 +31,7 @@ for ds, (sc, sg, R, col) in DS.items():
         prof.append(pd.Series(p, index=LEV, name=c))
         abd = np.nanmean(p[(LEV >= -90) & (LEV <= -40)]) if np.isfinite(p[(LEV >= -90) & (LEV <= -40)]).sum() >= 4 else np.nan
         rows.append(dict(case=c, dataset=ds, sternum=A.loc[c, "marker"], abdomen=abd, lowest_level=LEV[np.isfinite(p)].min(), d3_lower=A.loc[c, "d3_lower"], cc_lower=A.loc[c, "cc_lower"]))
-T = pd.DataFrame(rows); PR = pd.DataFrame(prof); T.to_csv(out / "surrogate_level.csv", index=False)
+T = pd.DataFrame(rows); PR = pd.DataFrame(prof); T.to_csv(out / "surrogate_level.csv", index=False); PR.to_csv(out / "skin_profile_by_level.csv")
 print(T.groupby("dataset").agg(n=("case", "size"), with_abdomen=("abdomen", "count"), lowest=("lowest_level", "median")).to_string())
 u = T.dropna(subset=["abdomen"]); print(u.round(1).to_string(index=False))
 v = u[(u.sternum >= 3) & (u.abdomen >= 3)]

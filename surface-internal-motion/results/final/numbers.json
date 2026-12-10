@@ -9,7 +9,7 @@
   "middle lobe": {
    "Learn2Reg": 1.8,
    "DIR-Lab COPDgene": 2.0,
-   "TCIA radiotherapy": 4.3,
+   "TCIA radiotherapy": 4.4,
    "All": 2.0
   },
   "lower lobes": {
@@ -22,40 +22,40 @@
  "ratio_median": {
   "upper|Learn2Reg": 2.0,
   "upper|DIR-Lab COPDgene": 1.45,
-  "upper|TCIA radiotherapy": 1.39,
+  "upper|TCIA radiotherapy": 1.4,
   "upper|All": 1.76,
   "middle|Learn2Reg": 2.73,
   "middle|DIR-Lab COPDgene": 2.48,
-  "middle|TCIA radiotherapy": 1.17,
-  "middle|All": 2.53,
+  "middle|TCIA radiotherapy": 1.14,
+  "middle|All": 2.48,
   "lower|Learn2Reg": 2.95,
   "lower|DIR-Lab COPDgene": 2.83,
-  "lower|TCIA radiotherapy": 1.78,
+  "lower|TCIA radiotherapy": 1.82,
   "lower|All": 2.89
  },
- "cases_total": 46,
- "cases_used": 35,
+ "cases_total": 52,
+ "cases_used": 37,
  "used_by_dataset": {
   "DIR-Lab COPDgene": 9,
   "Learn2Reg": 23,
-  "TCIA radiotherapy": 3
+  "TCIA radiotherapy": 5
  },
- "stage": "{('DIR-Lab COPDgene', 'refined'): 10, ('Learn2Reg', 'elastix'): 30, ('TCIA radiotherapy', 'elastix'): 1, ('TCIA radiotherapy', 'refined'): 5}",
- "locations": 76729,
+ "stage": "{('DIR-Lab COPDgene', 'refined'): 10, ('Learn2Reg', 'elastix'): 30, ('TCIA radiotherapy', 'refined'): 12}",
+ "locations": 81037,
  "marker_median": {
   "DIR-Lab COPDgene": 10.3,
   "Learn2Reg": 10.0,
-  "TCIA radiotherapy": 7.0
+  "TCIA radiotherapy": 3.7
  },
  "r_cc": {
-  "upper": -0.12,
-  "middle": 0.01,
-  "lower": 0.01
+  "upper": -0.11,
+  "middle": 0.03,
+  "lower": 0.02
  },
  "r_ap": {
-  "upper": 0.74,
+  "upper": 0.73,
   "middle": 0.77,
-  "lower": 0.65
+  "lower": 0.62
  },
  "r_marker_surface": 0.98,
  "landmarks": {
