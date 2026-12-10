@@ -1,0 +1,13 @@
+# image data and derived volumes are not kept in the repository
+data/
+seg/
+seg_vent/
+seg_copd/
+seg_dirlab/
+report/
+ext/
+*.npy
+*.nii.gz
+__pycache__/
+# per-landmark files derived from DIR-Lab data
+*_tre.csv
