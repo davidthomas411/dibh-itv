@@ -13,6 +13,12 @@ Run everything from the repository root. Image data are not in the repository; s
 | `data/dirlab_copd/copdN/copdN/`, `data/copd_ds`, `data/copd_lm` | DIR-Lab COPDgene packs as unzipped (requires their usage agreement), resampled pairs, lung masks |
 | `seg`, `seg_vent`, `seg_copd` | TotalSegmentator output per scan |
 
+## Getting the data
+
+- Learn2Reg: `batch.py` downloads each pair from Zenodo.
+- TCIA: copy `surface-internal-motion/tcia_vent_series.json` to `data/tcia/vent_series.json`; `batch_vent.py` downloads each pair from the TCIA API.
+- DIR-Lab COPDgene: download the ten packs with your own access and unzip each to `data/dirlab_copd/copdN/`.
+
 ## Pipeline
 
 | Step | Script |
