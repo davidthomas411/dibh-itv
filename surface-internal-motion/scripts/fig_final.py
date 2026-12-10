@@ -50,16 +50,26 @@ ax.axhline(1, color="#111111", lw=0.8, ls=(0, (4, 2)))
 ax.set_xticks(range(3)); ax.set_xticklabels(LOBES, fontsize=8.5); ax.set_ylim(0, 12); ax.tick_params(labelsize=8)
 ax.set_ylabel("Lobe displacement per mm of\nsurrogate displacement (ratio)", fontsize=8.5); letter(ax, "B")
 # C: largest surrogate window that keeps tumor displacement within the margin, by lobe and dataset
-ax = fig.add_axes([0.755, 0.61, 0.24, 0.26]); cols = list(DS) + ["All"]
+ax = fig.add_axes([0.755, 0.795, 0.24, 0.125]); cols = list(DS) + ["All"]
 T = np.array([[MARGIN / med[(k, c)] if (k, c) in med else np.nan for c in cols] for k in LOBES])
 ax.imshow(np.ma.masked_invalid(T), cmap="RdYlGn", vmin=0, vmax=6, aspect="auto", alpha=0.75)
 for i in range(3):
     for j in range(len(cols)):
-        if np.isfinite(T[i, j]): ax.text(j, i, f"{T[i, j]:.1f}", ha="center", va="center", fontsize=9.5, weight="bold" if cols[j] == "All" else "normal")
-ax.set_xticks(range(len(cols))); ax.set_xticklabels(["Learn2Reg", "COPD-\ngene", "TCIA", "All"], fontsize=7); ax.set_yticks(range(3)); ax.set_yticklabels([GNAME[k].capitalize() for k in LOBES], fontsize=8); ax.tick_params(length=0)
-ax.set_title(f"Largest breathing surrogate window (mm)\nthat keeps tumor displacement within {MARGIN:.0f} mm", fontsize=8, pad=4, loc="right")
+        if np.isfinite(T[i, j]): ax.text(j, i, f"{T[i, j]:.1f}", ha="center", va="center", fontsize=8.5, weight="bold" if cols[j] == "All" else "normal")
+ax.set_xticks(range(len(cols))); ax.set_xticklabels(["L2R", "COPD", "TCIA", "All"], fontsize=7); ax.set_yticks(range(3)); ax.set_yticklabels([GNAME[k].capitalize() for k in LOBES], fontsize=7.5); ax.tick_params(length=0, pad=2)
+ax.set_title(f"Largest breathing surrogate window (mm)\nthat keeps tumor displacement within {MARGIN:.0f} mm", fontsize=7.5, pad=3, loc="right")
 for sp_ in ax.spines.values(): sp_.set_visible(False)
-ax.text(-0.60, 1.26, "C", transform=ax.transAxes, fontsize=12, weight="bold", va="top")
+fig.text(0.648, 0.955, "C", fontsize=12, weight="bold", va="top")
+# second table: internal margin needed for a given surrogate window (all datasets)
+ax = fig.add_axes([0.755, 0.585, 0.24, 0.125]); WW = [2, 3, 4, 5]
+T2 = np.array([[w_ * med[(k, "All")] for w_ in WW] for k in LOBES])
+ax.imshow(T2, cmap="RdYlGn_r", vmin=0, vmax=16, aspect="auto", alpha=0.75)
+for i in range(3):
+    for j in range(len(WW)): ax.text(j, i, f"{T2[i, j]:.0f}", ha="center", va="center", fontsize=8.5)
+ax.set_xticks(range(len(WW))); ax.set_xticklabels([f"{w_} mm" for w_ in WW], fontsize=7); ax.set_yticks(range(3)); ax.set_yticklabels([GNAME[k].capitalize() for k in LOBES], fontsize=7.5); ax.tick_params(length=0, pad=2)
+ax.set_title("Tumor displacement (mm) for a breathing\nsurrogate window of", fontsize=7.5, pad=3, loc="right")
+for sp_ in ax.spines.values(): sp_.set_visible(False)
+info["margin_table"] = {GNAME[k]: {f"{w_} mm": round(float(T2[i, j]), 1) for j, w_ in enumerate(WW)} for i, k in enumerate(LOBES)}
 info["window_table"] = {GNAME[k]: {c: round(float(T[i, j]), 1) for j, c in enumerate(cols)} for i, k in enumerate(LOBES)}; info["ratio_median"] = {f"{k}|{c}": round(v, 2) for (k, c), v in med.items()}
 # D: lung-shaped map of the largest window
 NG = (16, 12, 16); FINE = (64, 48, 64); shape_sum = np.zeros(FINE[::-1], np.float32); dims = []; nrm = []
