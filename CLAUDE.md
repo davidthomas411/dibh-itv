@@ -27,7 +27,7 @@ AAPM annual-meeting abstract (deadline January 26, 2027) with supporting data, t
 ## Open work
 
 1. RIDER Lung CT: all 31 pairs are processed and the five analysis steps are run (`results/rider/`). Still to do: review rider_05 and rider_15 (spine shift over 3 mm after alignment), rider_08 and rider_13 (field and contour tumor displacement differ by more than 5 mm), and write the comparison against the inspiration/expiration ratios (1.40 upper lobes, 2.56 lower lobes with the GPU registration). Only 2 of 31 pairs have a marker-block difference of 3 mm or more.
-2. `abstract.txt` and the Claude Doc hold numbers from the earlier elastix-based pipeline. The author decides what changes; see the README status for the new numbers.
+2. `abstract.txt` was updated on December 11, 2026 with the GPU registration numbers and one RIDER result. The Claude Doc may still hold the earlier text; the author decides what goes there.
 3. Review Learn2Reg case 009 (suspected registration failure).
 4. Rebuild the registration report (`scripts/reg_report.py report`) and the supporting document after any rerun. `supplement.py`, `supporting_doc.py`, `render3d.py` and `landmark_check.py` read `<case>_dvf.npy`, which is now the lung-shape stage and not an elastix field.
 5. Larger cohorts need applications (COPDGene, SPIROMICS) or registration (EMPIRE10); these are not started.
