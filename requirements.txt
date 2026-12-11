@@ -13,3 +13,4 @@ remotezip
 pdf2image
 pillow
 vtk
+pydicom
