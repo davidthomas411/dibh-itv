@@ -90,5 +90,10 @@ for p in sorted(sel):
         for b_ in ("dvf_ca", "dvf_ca2"):
             if os.path.exists(f"{OUT}/{c}_{b_}.npy") and os.path.exists(f"{OUT}/{c}_dvf_ca3.npy"): os.remove(f"{OUT}/{c}_{b_}.npy")
         log(c, "refined", os.path.exists(f"{OUT}/{c}_dvf_ca3.npy"))
-    except Exception as e: log(c, "failed", repr(e)[:200])
+    except Exception as e:
+        log(c, "failed", repr(e)[:200])
+        if "ImageFileReader" in repr(e) or "zip" in repr(e).lower():   # unreadable file from an interrupted run: download again next time
+            import glob
+            for f in glob.glob(f"data/rider_ds/{c}*") + glob.glob(f"data/rider_lm/{c}_*"): os.remove(f)
+            for ph in ("exp", "insp"): shutil.rmtree(f"seg_rider/{c}_{ph}", ignore_errors=True)
 log("stop")
