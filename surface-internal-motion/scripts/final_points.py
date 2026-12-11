@@ -20,7 +20,7 @@ for ds, (sc, R) in C.items():
     for f in sorted(glob.glob(f"{R}/points/*_points_abs.csv")):
         c = Path(f).name.replace("_points_abs.csv", "")
         if c not in rig.index or c not in sur.index: continue
-        stage = "refined" if os.path.exists(f"{R}/points/{c}_dvf_ca3.npy") else "elastix"
+        stage = "refined" if os.path.exists(f"{R}/points/{c}_dvf_ca3.npy") else "lung-shape stage"
         dvf = np.load(f"{R}/points/{c}_{'dvf_ca3' if stage == 'refined' else 'dvf'}.npy").astype(np.float32)
         ex = sitk.ReadImage(f"{sc}/{c}_exp.nii.gz"); sx, sy, sz = ex.GetSpacing(); ox, oy, oz = ex.GetOrigin()
         p = pd.read_csv(f, usecols=["lobe", "x_mm", "y_mm", "z_mm"])

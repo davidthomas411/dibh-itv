@@ -9,9 +9,9 @@ and the displacement of the front skin directly anterior to it.
 Registration is checked two ways: lobe overlap and distance between lung
 vessels of the two scans, before and after registration.
 
-Usage: python scripts/lung_positions.py scans_dir lungmask_dir seg_dir out_dir case_001
+Usage: python scripts/lung_positions.py scans_dir lungmask_dir seg_dir out_dir case_001 [field_name]
 """
-import sys, time, json
+import sys, time, json, os
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -46,71 +46,77 @@ ex_hu, in_hu = sitk.GetArrayFromImage(exh), sitk.GetArrayFromImage(inh)
 ex_lung, in_lung = sitk.GetArrayFromImage(exh_lm) > 0, sitk.GetArrayFromImage(inh_lm) > 0
 
 # ---- registration -------------------------------------------------------
-clamp = lambda im: sitk.Clamp(im, sitk.sitkFloat32, -1000, 100)
-dil = lambda m: sitk.BinaryDilate(m > 0, [4, 4, 3])
-import tempfile, os
-tmp = tempfile.mkdtemp()
-
-
-def elastix_field(fix, mov, fmask, mmask, metric, grid_mm, iters, levels):
-    """B-spline registration; returns the displacement field on the fixed grid, (z, y, x, [dx, dy, dz]) mm."""
-    paths = {}
-    for n, im in (("f", fix), ("m", mov), ("fm", fmask), ("mm", mmask)):
-        if im is not None:
-            paths[n] = os.path.join(tmp, n + ".nii.gz"); sitk.WriteImage(im, paths[n])
-    f, m = itk.imread(paths["f"], itk.F), itk.imread(paths["m"], itk.F)
-    po = itk.ParameterObject.New()
-    bs = po.GetDefaultParameterMap("bspline", levels, grid_mm)
-    bs["MaximumNumberOfIterations"] = [str(iters)]
-    bs["ErodeMask"] = ["false"]
-    if metric:
-        bs["Metric"] = [metric, "TransformBendingEnergyPenalty"]
-    po.AddParameterMap(bs)
-    el = itk.ElastixRegistrationMethod.New(f, m)
-    el.SetParameterObject(po); el.SetLogToConsole(False); el.SetNumberOfThreads(1)
-    if "fm" in paths: el.SetFixedMask(itk.imread(paths["fm"], itk.UC))
-    if "mm" in paths: el.SetMovingMask(itk.imread(paths["mm"], itk.UC))
-    el.UpdateLargestPossibleRegion()
-    tx = itk.TransformixFilter.New(m)
-    tx.SetTransformParameterObject(el.GetTransformParameterObject())
-    tx.SetComputeDeformationField(True); tx.SetLogToConsole(False)
-    tx.UpdateLargestPossibleRegion()
-    return itk.array_from_image(tx.GetOutputDeformationField()).astype(np.float32)
-
-
-def sdm(m):
-    d = sitk.SignedMaurerDistanceMap(m > 0, insideIsPositive=True, squaredDistance=False, useImageSpacing=True)
-    return sitk.Clamp(d, sitk.sitkFloat32, -25, 25)
-
-
-# Stage 1: lung shape. Distance maps of the two lung masks, coarse grid.
-# Slices within 12 mm of a cut plane of the exhale lung are ignored.
-core = np.ones(ex_lung.shape, np.uint8); kcut = int(round(12 / sz))
-if ex_lung[0].any(): core[:kcut] = 0
-if ex_lung[-1].any(): core[-kcut:] = 0
-core_img = sitk.GetImageFromArray(core); core_img.CopyInformation(exh)
-d_a = elastix_field(sdm(exh_lm), sdm(inh_lm), core_img, None, "AdvancedMeanSquares", 32.0, 300, 4)
-f_a = sitk.GetImageFromArray(d_a.astype(np.float64), isVector=True); f_a.CopyInformation(exh)
-T_a = sitk.DisplacementFieldTransform(f_a)
-inh_a = sitk.Resample(inh, exh, T_a, sitk.sitkLinear, -1000, sitk.sitkFloat32)
-inl_a = sitk.Resample(inh_lm, exh, T_a, sitk.sitkNearestNeighbor, 0, sitk.sitkUInt8)
-# Stage 2: image detail inside the lungs, fine grid.
-if os.environ.get("S2I_REG", "standard") == "sliding":
-    # Lung-only registration: tissue outside the lung is set to a constant and the
-    # metric is sampled strictly inside the lung masks, so the lung is free to slide
-    # along the chest wall.
-    def lung_only(img, mask):
-        a = np.clip(sitk.GetArrayFromImage(img), -1000, 0); a[sitk.GetArrayFromImage(mask) == 0] = 0
-        o = sitk.GetImageFromArray(a.astype(np.float32)); o.CopyInformation(img); return o
-    d_b = elastix_field(lung_only(exh, exh_lm), lung_only(inh_a, inl_a), exh_lm > 0, inl_a > 0, None, 10.0, 400, 3)
+# With a sixth argument the named field (<case>_<name>.npy in out_dir, made by coarse_gpu.py and refine_convexadam.py) is used
+# and no registration is run here. Without it, the original elastix registration below is run.
+FIELD = sys.argv[6] if len(sys.argv) > 6 else None
+if FIELD:
+    dvf = np.load(out_dir / f"{case}_{FIELD}.npy").astype(np.float32); t_reg = float(os.environ.get("S2I_REG_S", 0))
 else:
-    d_b = elastix_field(clamp(exh), clamp(inh_a), dil(exh_lm), dil(inl_a), None, 10.0, 400, 3)
-# Total displacement: d_b(x) + d_a(x + d_b(x))
-_z, _y, _x = np.meshgrid(*[np.arange(n) for n in d_a.shape[:3]], indexing="ij")
-_co = np.stack([_z + d_b[..., 2] / sz, _y + d_b[..., 1] / sy, _x + d_b[..., 0] / sx])
-dvf = np.stack([d_b[..., c] + ndi.map_coordinates(d_a[..., c], _co, order=1, mode="nearest") for c in range(3)], axis=-1)
-del _z, _y, _x, _co
-t_reg = time.time() - t0
+    clamp = lambda im: sitk.Clamp(im, sitk.sitkFloat32, -1000, 100)
+    dil = lambda m: sitk.BinaryDilate(m > 0, [4, 4, 3])
+    import tempfile, os
+    tmp = tempfile.mkdtemp()
+
+
+    def elastix_field(fix, mov, fmask, mmask, metric, grid_mm, iters, levels):
+        """B-spline registration; returns the displacement field on the fixed grid, (z, y, x, [dx, dy, dz]) mm."""
+        paths = {}
+        for n, im in (("f", fix), ("m", mov), ("fm", fmask), ("mm", mmask)):
+            if im is not None:
+                paths[n] = os.path.join(tmp, n + ".nii.gz"); sitk.WriteImage(im, paths[n])
+        f, m = itk.imread(paths["f"], itk.F), itk.imread(paths["m"], itk.F)
+        po = itk.ParameterObject.New()
+        bs = po.GetDefaultParameterMap("bspline", levels, grid_mm)
+        bs["MaximumNumberOfIterations"] = [str(iters)]
+        bs["ErodeMask"] = ["false"]
+        if metric:
+            bs["Metric"] = [metric, "TransformBendingEnergyPenalty"]
+        po.AddParameterMap(bs)
+        el = itk.ElastixRegistrationMethod.New(f, m)
+        el.SetParameterObject(po); el.SetLogToConsole(False); el.SetNumberOfThreads(1)
+        if "fm" in paths: el.SetFixedMask(itk.imread(paths["fm"], itk.UC))
+        if "mm" in paths: el.SetMovingMask(itk.imread(paths["mm"], itk.UC))
+        el.UpdateLargestPossibleRegion()
+        tx = itk.TransformixFilter.New(m)
+        tx.SetTransformParameterObject(el.GetTransformParameterObject())
+        tx.SetComputeDeformationField(True); tx.SetLogToConsole(False)
+        tx.UpdateLargestPossibleRegion()
+        return itk.array_from_image(tx.GetOutputDeformationField()).astype(np.float32)
+
+
+    def sdm(m):
+        d = sitk.SignedMaurerDistanceMap(m > 0, insideIsPositive=True, squaredDistance=False, useImageSpacing=True)
+        return sitk.Clamp(d, sitk.sitkFloat32, -25, 25)
+
+
+    # Stage 1: lung shape. Distance maps of the two lung masks, coarse grid.
+    # Slices within 12 mm of a cut plane of the exhale lung are ignored.
+    core = np.ones(ex_lung.shape, np.uint8); kcut = int(round(12 / sz))
+    if ex_lung[0].any(): core[:kcut] = 0
+    if ex_lung[-1].any(): core[-kcut:] = 0
+    core_img = sitk.GetImageFromArray(core); core_img.CopyInformation(exh)
+    d_a = elastix_field(sdm(exh_lm), sdm(inh_lm), core_img, None, "AdvancedMeanSquares", 32.0, 300, 4)
+    f_a = sitk.GetImageFromArray(d_a.astype(np.float64), isVector=True); f_a.CopyInformation(exh)
+    T_a = sitk.DisplacementFieldTransform(f_a)
+    inh_a = sitk.Resample(inh, exh, T_a, sitk.sitkLinear, -1000, sitk.sitkFloat32)
+    inl_a = sitk.Resample(inh_lm, exh, T_a, sitk.sitkNearestNeighbor, 0, sitk.sitkUInt8)
+    # Stage 2: image detail inside the lungs, fine grid.
+    if os.environ.get("S2I_REG", "standard") == "sliding":
+        # Lung-only registration: tissue outside the lung is set to a constant and the
+        # metric is sampled strictly inside the lung masks, so the lung is free to slide
+        # along the chest wall.
+        def lung_only(img, mask):
+            a = np.clip(sitk.GetArrayFromImage(img), -1000, 0); a[sitk.GetArrayFromImage(mask) == 0] = 0
+            o = sitk.GetImageFromArray(a.astype(np.float32)); o.CopyInformation(img); return o
+        d_b = elastix_field(lung_only(exh, exh_lm), lung_only(inh_a, inl_a), exh_lm > 0, inl_a > 0, None, 10.0, 400, 3)
+    else:
+        d_b = elastix_field(clamp(exh), clamp(inh_a), dil(exh_lm), dil(inl_a), None, 10.0, 400, 3)
+    # Total displacement: d_b(x) + d_a(x + d_b(x))
+    _z, _y, _x = np.meshgrid(*[np.arange(n) for n in d_a.shape[:3]], indexing="ij")
+    _co = np.stack([_z + d_b[..., 2] / sz, _y + d_b[..., 1] / sy, _x + d_b[..., 0] / sx])
+    dvf = np.stack([d_b[..., c] + ndi.map_coordinates(d_a[..., c], _co, order=1, mode="nearest") for c in range(3)], axis=-1)
+    del _z, _y, _x, _co
+    t_reg = time.time() - t0
 
 # ---- warp inhale labels onto the exhale grid ----------------------------
 zz, yy, xx = np.meshgrid(*[np.arange(n) for n in ex_hu.shape], indexing="ij")
@@ -217,6 +223,6 @@ summary = dict(case=case, n_points=len(pts), n_vertebrae_ref=n_vert,
                inhale_lung_ml=float(in_lung.sum() * isx * isy * isz / 1000),
                register_s=t_reg, total_s=time.time() - t0, **dice, **vd)
 Path(out_dir / f"{case}_summary.json").write_text(json.dumps(summary, indent=1, default=float))
-np.save(out_dir / f"{case}_dvf.npy", dvf.astype(np.float16))
+if not FIELD: np.save(out_dir / f"{case}_dvf.npy", dvf.astype(np.float16))
 print(json.dumps({k: (round(v, 2) if isinstance(v, float) else v) for k, v in summary.items()}, default=float))
 print(pts.groupby("lobe")[["si_mm", "ap_mm", "lr_mm", "d3_mm", "skin_ap_mm"]].mean().round(1).to_string())

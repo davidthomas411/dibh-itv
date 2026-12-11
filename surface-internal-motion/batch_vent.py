@@ -8,10 +8,12 @@ import SimpleITK as sitk
 P = "surface-internal-motion"; OUT = f"{P}/results/ventilation/points"; API = "https://services.cancerimagingarchive.net/nbia-api/services/v1"
 LOBES = ["lung_upper_lobe_left", "lung_lower_lobe_left", "lung_upper_lobe_right", "lung_middle_lobe_right", "lung_lower_lobe_right"]
 series = json.load(open("data/tcia/vent_series.json")); limit = int(sys.argv[1]) if len(sys.argv) > 1 else 99; done = 0
+PART = [int(v) for v in os.environ.get("S2I_PART", "0/1").split("/")]; GPU = ["flock", "/tmp/rider_gpu.lock"]   # S2I_PART=k/n: this copy takes every n-th case; GPU steps take a lock
+for d_ in ("data/vent_ds", "data/vent_lm", "seg_vent", OUT, "data/tcia/dicom"): os.makedirs(d_, exist_ok=True)
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
-for p in sorted({x["PatientID"] for x in series}):
+for k_, p in enumerate(sorted({x["PatientID"] for x in series})):
     c = p.replace("CT-PET-VI-", "vent_")
-    if os.path.exists(f"{OUT}/{c}_summary.json"): continue
+    if os.path.exists(f"{OUT}/{c}_summary.json") or k_ % PART[1] != PART[0]: continue
     if done >= limit: break
     done += 1
     try:
@@ -51,13 +53,13 @@ for p in sorted({x["PatientID"] for x in series}):
             ds = f"data/vent_ds/{c}_{ph}.nii.gz"
             sg = f"seg_vent/{c}_{ph}"
             if not (os.path.isdir(sg) and len(os.listdir(sg)) > 100):
-                subprocess.run(["timeout", "500", "TotalSegmentator", "-i", ds, "-o", sg, "--fast", "--device", "cpu", "-nr", "1", "-ns", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(GPU + ["timeout", "500", "TotalSegmentator", "-i", ds, "-o", sg, "--fast", "--device", "gpu"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             m = None
             for l in LOBES:
                 a = sitk.ReadImage(f"{sg}/{l}.nii.gz"); m = a if m is None else sitk.Or(m, a)
             sitk.WriteImage(m, f"data/vent_lm/{c}_{ph}.nii.gz")
-        r = subprocess.run([sys.executable, f"{P}/scripts/lung_positions.py", "data/vent_ds", "data/vent_lm", "seg_vent", OUT, c], capture_output=True, text=True)
-        log(c, "exit", r.returncode, (r.stdout.splitlines() or [r.stderr[-300:]])[0][:230])
+        r = subprocess.run([sys.executable, f"{P}/scripts/register_gpu.py", "data/vent_ds", "data/vent_lm", "seg_vent", OUT, c], capture_output=True, text=True)
+        log(c, "exit", r.returncode, (r.stdout.splitlines() or [str(r.stderr)[-300:]])[0][:230])
     except Exception as e:
         log(c, "FAILED", repr(e)[:200])
 log("batch end")

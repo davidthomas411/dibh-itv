@@ -10,10 +10,12 @@ P = "surface-internal-motion"; OUT = f"{P}/results/dirlab_copd/points"; SRC = "d
 SP = [0.625, 0.645, 0.652, 0.590, 0.647, 0.633, 0.625, 0.586, 0.664, 0.742]
 LOBES = ["lung_upper_lobe_left", "lung_lower_lobe_left", "lung_upper_lobe_right", "lung_middle_lobe_right", "lung_lower_lobe_right"]
 limit = int(sys.argv[1]) if len(sys.argv) > 1 else 99; done = 0
+PART = [int(v) for v in os.environ.get("S2I_PART", "0/1").split("/")]; GPU = ["flock", "/tmp/rider_gpu.lock"]   # S2I_PART=k/n: this copy takes every n-th case; GPU steps take a lock
+for d_ in ("data/copd_ds", "data/copd_lm", "seg_copd", OUT): os.makedirs(d_, exist_ok=True)
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 for i in range(1, 11):
     c = f"copd_{i:02d}"; sp = (SP[i - 1], SP[i - 1], 2.5)
-    if os.path.exists(f"{OUT}/{c}_tre.csv"): continue
+    if os.path.exists(f"{OUT}/{c}_tre.csv") or (i - 1) % PART[1] != PART[0]: continue
     if done >= limit: break
     done += 1
     try:
@@ -28,17 +30,17 @@ for i in range(1, 11):
                 sitk.WriteImage(sitk.Resample(im, size, sitk.Transform(), sitk.sitkLinear, im.GetOrigin(), t, im.GetDirection(), -1024, sitk.sitkInt16), ds)
             sg = f"seg_copd/{c}_{ph}"
             if not (os.path.isdir(sg) and len(os.listdir(sg)) > 100):
-                subprocess.run(["timeout", "500", "TotalSegmentator", "-i", ds, "-o", sg, "--fast", "--device", "cpu", "-nr", "1", "-ns", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(GPU + ["timeout", "500", "TotalSegmentator", "-i", ds, "-o", sg, "--fast", "--device", "gpu"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             m = None
             for l in LOBES:
                 b = sitk.ReadImage(f"{sg}/{l}.nii.gz"); m = b if m is None else sitk.Or(m, b)
             sitk.WriteImage(m, f"data/copd_lm/{c}_{ph}.nii.gz")
         if not os.path.exists(f"{OUT}/{c}_summary.json"):
-            r = subprocess.run([sys.executable, f"{P}/scripts/lung_positions.py", "data/copd_ds", "data/copd_lm", "seg_copd", OUT, c], capture_output=True, text=True)
+            r = subprocess.run([sys.executable, f"{P}/scripts/register_gpu.py", "data/copd_ds", "data/copd_lm", "seg_copd", OUT, c], capture_output=True, text=True)
             if r.returncode: log(c, "registration exit", r.returncode, r.stderr[-300:]); continue
         lm = lambda tag: (lambda q: np.stack([(q[:, 0] - 1) * sp[0], (q[:, 1] - 1) * sp[1], (nz - q[:, 2]) * sp[2]], 1))(np.loadtxt(f"{SRC}/copd{i}/copd{i}/copd{i}_300_{tag}_xyz_r1.txt")[:, :3])
         pi, pe = lm("iBH"), lm("eBH")
-        dvf = np.load(f"{OUT}/{c}_dvf.npy").astype(np.float32)
+        dvf = np.load(f"{OUT}/{c}_dvf_ca3.npy").astype(np.float32)
         idx = np.stack([pe[:, 2] / 2.0, pe[:, 1] / 1.5, pe[:, 0] / 1.5])
         d = np.stack([ndi.map_coordinates(dvf[..., k], idx, order=1, mode="nearest") for k in range(3)], 1)
         un = np.linalg.norm(pi - pe, axis=1); tre = np.linalg.norm(pe + d - pi, axis=1)

@@ -23,8 +23,8 @@ Run everything from the repository root. Image data are not in the repository; s
 
 | Step | Script |
 |---|---|
-| Download, resample, segment, first registration (elastix, two stages), 10 mm grid points | `surface-internal-motion/batch.py` (Learn2Reg), `batch_vent.py` (TCIA), `batch_copd.py` (DIR-Lab COPD, also landmark error) |
-| Registration refinement (ConvexAdam, three passes) | `scripts/refine_convexadam.py`; `batch_all.py` runs the whole queue |
+| Download, resample, segment (TotalSegmentator on the GPU), register, 10 mm grid points | `surface-internal-motion/batch.py` (Learn2Reg), `batch_vent.py` (TCIA), `batch_copd.py` (DIR-Lab COPD, also landmark error) |
+| Registration, called by the batch scripts: lung-shape stage on signed distance maps of the lung masks (`scripts/coarse_gpu.py`), then three ConvexAdam passes (`scripts/refine_convexadam.py`), then grid points and summary (`scripts/lung_positions.py ... dvf_ca3`) | `scripts/register_gpu.py scans lungmasks seg out case` |
 | Landmark error on DIR-Lab COPD | `scripts/copd_tre.py dvf_ca3` |
 | Rigid lung and bone alignment | `scripts/rigid_ref.py` |
 | Surrogate displacement (sternum-based marker-block patch and surface region) | `scripts/abs_points.py`, then `scripts/surrogate_table.py scans results seg` |
@@ -41,11 +41,12 @@ pip install -r requirements.txt
 
 Install the CUDA build of PyTorch that matches the GPU driver before `requirements.txt` if the default wheel does not see the GPU. TotalSegmentator downloads its model weights on first use.
 
-## On a GPU machine
+## GPU and parallel runs
 
-- `refine_convexadam.py` uses CUDA when available. On a GPU the search can be widened (`grid_sp` 3, `disp_hw` 6) and the Adam grid refined (`grid_sp_adam` 1); the CPU settings were limited by memory.
-- In the batch scripts, remove `--fast --device cpu -nr 1 -ns 1` from the TotalSegmentator call.
-- elastix runs on CPU.
+- Segmentation and registration run on a CUDA GPU. One pair takes about 1 minute of GPU time and about 3 minutes in total on an 8 GB card.
+- Each batch script can be started several times with `S2I_PART=k/n` (copy k of n takes every n-th case). GPU steps wait on the lock file `/tmp/rider_gpu.lock`, so only one runs at a time.
+- The earlier first stage (elastix B-spline on CPU, about 20 minutes per pair) is still in `scripts/lung_positions.py` and runs when no field name is given. It is no longer used by the batch scripts. `batch_all.py` belongs to that earlier pipeline.
+- `scripts/reg_eval.py` compares fields without landmarks (vessel distance, lobe overlap, folding).
 
 ## RIDER Lung CT (repeat breath-hold, real tumors)
 
@@ -58,12 +59,15 @@ TCIA RIDER Lung CT: 32 lung cancer patients, two breath-hold chest CT scans with
 
 ## Status at the last commit
 
-- Inspiration/expiration datasets: all 60 pairs registered and refined (Learn2Reg 30, DIR-Lab COPDgene 10, TCIA 20). TCIA pairs 02 and 03 are excluded (the dataset notes very little motion between inhale and exhale), leaving 58.
-- Landmark error on DIR-Lab COPDgene, 3,000 landmarks: median 1.8 mm, mean 4.0 mm (median landmark displacement 22 mm); 72% within 3 mm, 82% within 5 mm.
-- `results/final/numbers.json`, Figures 2 and 3 and `abstract.txt` (299 words) are built from the 58 pairs.
-- `scripts/landmark_ratio.py` repeats the lobe displacement and ratio from the expert landmarks alone.
+- All four datasets were rerun on December 11, 2026 with the GPU registration (lung-shape stage, then three ConvexAdam passes). Results from the earlier elastix-based pipeline are in the git history.
+- Inspiration/expiration datasets: all 60 pairs registered (Learn2Reg 30, DIR-Lab COPDgene 10, TCIA 20). TCIA pairs 02 and 03 are excluded (the dataset notes very little motion between inhale and exhale), leaving 58.
+- Landmark error on DIR-Lab COPDgene, 3,000 landmarks: median 1.5 mm, mean 2.2 mm (median landmark displacement 22 mm); 84% within 3 mm, 93% within 5 mm. With the earlier pipeline: median 1.8 mm, mean 4.0 mm, 72% and 82%. The registration settings were not tuned on the landmarks.
+- `results/final/numbers.json` and the figures are rebuilt from the 58 pairs. Median ratio (lobe three-dimensional displacement / marker-block displacement, 45 patients): 1.40 upper lobes, 1.95 middle lobe, 2.56 lower lobes (earlier pipeline: 1.62, 2.09, 2.83).
+- `abstract.txt` still holds the numbers from the earlier pipeline and has not been updated.
+- `scripts/landmark_ratio.py` repeats the lobe displacement and ratio from the expert landmarks alone (median ratio 1.36 upper, 3.05 lower, against 1.36 and 2.79 from registration in the same nine patients).
 - Learn2Reg case 009 shows cranial lower-lobe displacement with a lung volume ratio of 2.2 and needs review.
-- RIDER: pipeline written and tested on the first patients; processing and analysis are not finished, and no RIDER results are in the repository yet.
+- RIDER: 31 pairs processed; results are in `results/rider/` (`rider_cases.csv` has one row per patient). Marker-block difference between the two breath-holds: median absolute value 0.4 mm, maximum 5.0 mm, 2 of 31 at 3 mm or more. Tumor displacement from the contours (28 patients; no contour match in rider_16, rider_28, rider_31): median 2.9 mm, 90th percentile 8.6 mm, maximum 14.9 mm. Tumor displacement from the deformation field differs from the contour value by a median of 2.0 mm, and by more than 5 mm in rider_08 and rider_13.
+- RIDER spine shift after bone alignment is under 3 mm in 29 pairs. It is 3.1 mm in rider_05 and 7.1 mm (craniocaudal) in rider_15; in rider_15 the top of the lung is cut off and lobe overlap before registration is 0.97, so the value may come from the vertebra labels and not from the alignment. Both need review before their numbers are quoted.
 
 ## Not in the repository
 

@@ -16,7 +16,7 @@ C = [("DIR-Lab COPDgene (breath-hold, expert landmarks)", "data/copd_ds", "data/
      ("TCIA ventilation (breath-hold, radiotherapy patients)", "data/vent_ds", "data/vent_lm", f"{P}/results/ventilation/points", [f"vent_{i:02d}" for i in range(1, 21)]),
      ("Learn2Reg (breath-hold)", "data/l2r_ds", "data/l2r/selectedCases_nii/lungMasks", f"{P}/results/learn2reg/points", [f"case_{i:03d}" if i != 10 else "case_0010" for i in range(1, 31)])]
 SP = [0.625, 0.645, 0.652, 0.590, 0.647, 0.633, 0.625, 0.586, 0.664, 0.742]
-STAGES = [("none", "No registration"), ("dvf", "elastix"), ("dvf_ca3", "elastix + refinement")]
+STAGES = [("none", "No registration"), ("dvf", "lung-shape stage"), ("dvf_ca3", "lung-shape stage + refinement")]
 plt.rcParams.update({"font.family": ["Liberation Sans", "DejaVu Sans"], "font.size": 9})
 
 
@@ -93,23 +93,23 @@ H = ['<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="vie
      'td{border-bottom:1px solid var(--rule);padding:5px 8px}.wrap{overflow-x:auto}.bad{color:var(--danger);font-weight:600}img{max-width:100%;height:auto;border:1px solid var(--rule);border-radius:3px}.meta{font-size:14px;color:var(--muted)}',
      '@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style></head><body><main>',
      '<h1>Registration results by case</h1>',
-     '<p>Expiration scan in red, inspiration scan mapped onto it in cyan. Grey means the two agree. Top row coronal, bottom row sagittal through the right lung. Landmark error is the distance between the mapped expiration landmark and the expert inspiration landmark (300 per case, DIR-Lab COPDgene only). Vessel distance and lobe overlap are from the elastix stage.</p>']
+     '<p>Expiration scan in red, inspiration scan mapped onto it in cyan. Grey means the two agree. Top row coronal, bottom row sagittal through the right lung. Landmark error is the distance between the mapped expiration landmark and the expert inspiration landmark (300 per case, DIR-Lab COPDgene only). Vessel distance and lobe overlap are from the final field.</p>']
 for cohort, *_ in C:
     rs = [r for r in rows if r["cohort"] == cohort]
     if not rs: continue
     lmk = any(r["tre"] for r in rs)
-    H.append(f"<h2>{html.escape(cohort)}</h2><div class='wrap'><table><tr><th>Case</th><th>Stage shown last</th>" + ("<th>Landmark displacement (mm)</th><th>Error, elastix: mean / median</th><th>Error, final: mean / median / 95th</th><th>Final, over 10 mm</th>" if lmk else "") + "<th>Vessel distance before / after (mm)</th><th>Lobe overlap after (Dice)</th></tr>")
+    H.append(f"<h2>{html.escape(cohort)}</h2><div class='wrap'><table><tr><th>Case</th><th>Stage shown last</th>" + ("<th>Landmark displacement (mm)</th><th>Error, lung-shape stage: mean / median</th><th>Error, final: mean / median / 95th</th><th>Final, over 10 mm</th>" if lmk else "") + "<th>Vessel distance before / after (mm)</th><th>Lobe overlap after (Dice)</th></tr>")
     for r in rs:
         t = ""
         if lmk:
-            u = r["tre"].get("No registration"); e = r["tre"].get("elastix"); f = r["tre"][r["final"]]; bad = (f > 10).mean() > 0.1
+            u = r["tre"].get("No registration"); e = r["tre"].get("lung-shape stage"); f = r["tre"][r["final"]]; bad = (f > 10).mean() > 0.1
             t = f"<td>{u.mean():.1f}</td><td>{e.mean():.1f} / {np.median(e):.1f}</td><td class='{'bad' if bad else ''}'>{f.mean():.1f} / {np.median(f):.1f} / {np.quantile(f, .95):.1f}</td><td class='{'bad' if bad else ''}'>{100 * (f > 10).mean():.0f}%</td>"
         H.append(f"<tr><td><a href='#{r['case'].replace('_', '-')}'>{r['case']}</a></td><td>{r['final']}</td>{t}<td>{f1(r['vessel_before'])} / {f1(r['vessel_after'])}</td><td>{r['dice_after']:.2f}</td></tr>")
     if lmk and any(r["final"] != "No registration" for r in rs):
-        ref = [r for r in rs if r["final"] == "elastix + refinement"]
+        ref = [r for r in rs if r["final"] == "lung-shape stage + refinement"]
         if ref:
-            a = np.concatenate([r["tre"][r["final"]] for r in ref]); e = np.concatenate([r["tre"]["elastix"] for r in ref])
-            H.append(f"</table></div><p class='meta'>Refined cases pooled ({len(ref)} cases, {len(a)} landmarks): elastix {e.mean():.1f} mm mean, {np.median(e):.1f} median; final {a.mean():.1f} mm mean (SD {a.std():.1f}), {np.median(a):.1f} median, 95th percentile {np.quantile(a, .95):.1f} mm.</p>")
+            a = np.concatenate([r["tre"][r["final"]] for r in ref]); e = np.concatenate([r["tre"]["lung-shape stage"] for r in ref])
+            H.append(f"</table></div><p class='meta'>Refined cases pooled ({len(ref)} cases, {len(a)} landmarks): lung-shape stage {e.mean():.1f} mm mean, {np.median(e):.1f} median; final {a.mean():.1f} mm mean (SD {a.std():.1f}), {np.median(a):.1f} median, 95th percentile {np.quantile(a, .95):.1f} mm.</p>")
         else: H.append("</table></div>")
     else: H.append("</table></div>")
     for r in rs:

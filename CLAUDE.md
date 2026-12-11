@@ -13,6 +13,7 @@ AAPM annual-meeting abstract (deadline January 26, 2027) with supporting data, t
 - The rigid lung-and-bone translation in `rigid_ref.csv` is subtracted from lung displacement (`d - t`) and added to the surrogate (`marker + ty`).
 - Surrogates are measured on the skin over the sternum found by TotalSegmentator: marker block = 30 mm wide patch within 15 mm of the caudal end of the sternum; surface region = anterior skin within 100 mm of the midline along the sternum.
 - The ratio is lobe three-dimensional displacement divided by surrogate AP displacement, for patients with at least 3 mm of surrogate displacement.
+- Registration is `scripts/register_gpu.py` (lung-shape stage, then three ConvexAdam passes); the final field is `<case>_dvf_ca3.npy`. One GPU job at a time; the batch scripts take the lock `/tmp/rider_gpu.lock`.
 - Run scripts from the repository root, one heavy job at a time on a small machine.
 
 ## Rules from the author
@@ -25,10 +26,10 @@ AAPM annual-meeting abstract (deadline January 26, 2027) with supporting data, t
 
 ## Open work
 
-1. RIDER Lung CT: run `batch_rider.py` to completion, then the five analysis steps in the README. Compare tumor displacement from the contours and lobe displacement against the surrogate difference and the lung volume ratio, and against the inspiration/expiration ratios (1.6 upper lobes, 2.8 lower lobes). This tests the assumption that lung displacement is proportional to surrogate displacement for small deviations.
-2. Review Learn2Reg case 009 (suspected registration failure).
-3. On a GPU, widen the ConvexAdam search for DIR-Lab COPDgene cases 2, 5 and 10, which have the largest landmark errors.
-4. Rebuild the registration report (`scripts/reg_report.py report`) and the supporting document after any rerun.
+1. RIDER Lung CT: all 31 pairs are processed and the five analysis steps are run (`results/rider/`). Still to do: review rider_05 and rider_15 (spine shift over 3 mm after alignment), rider_08 and rider_13 (field and contour tumor displacement differ by more than 5 mm), and write the comparison against the inspiration/expiration ratios (1.40 upper lobes, 2.56 lower lobes with the GPU registration). Only 2 of 31 pairs have a marker-block difference of 3 mm or more.
+2. `abstract.txt` and the Claude Doc hold numbers from the earlier elastix-based pipeline. The author decides what changes; see the README status for the new numbers.
+3. Review Learn2Reg case 009 (suspected registration failure).
+4. Rebuild the registration report (`scripts/reg_report.py report`) and the supporting document after any rerun. `supplement.py`, `supporting_doc.py`, `render3d.py` and `landmark_check.py` read `<case>_dvf.npy`, which is now the lung-shape stage and not an elastix field.
 5. Larger cohorts need applications (COPDGene, SPIROMICS) or registration (EMPIRE10); these are not started.
 
 ## Known limits to keep stated

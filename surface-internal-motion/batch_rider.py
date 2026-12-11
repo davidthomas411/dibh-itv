@@ -1,9 +1,12 @@
 """TCIA RIDER Lung CT: two breath-hold chest CT scans of 32 lung cancer patients, taken within 15 minutes with the
 patient leaving the table between them. Downloads each pair, resamples to 1.5 x 1.5 x 2 mm, crops to a common body box,
-segments, registers and samples lung points. The first scan is stored as "exp" (fixed) and the second as "insp"
+segments on the GPU, registers on the GPU (scripts/register_gpu.py) and samples lung points. The first scan is stored as "exp" (fixed) and the second as "insp"
 (moving) only to match the file names the pipeline expects; both are breath-holds at a similar level. Idempotent.
 
 Usage: python batch_rider.py [budget_seconds] [download_only]
+
+Several copies can run side by side: set S2I_PART=k/n and each copy takes the patients whose index gives remainder k
+when divided by n. The steps that use the GPU (segmentation, refinement) take a file lock, so they run one at a time.
 """
 import subprocess, os, sys, time, json, zipfile, shutil
 import numpy as np, SimpleITK as sitk
@@ -12,11 +15,12 @@ P = "surface-internal-motion"; OUT = f"{P}/results/rider/points"; API = "https:/
 LOBES = ["lung_upper_lobe_left", "lung_lower_lobe_left", "lung_upper_lobe_right", "lung_middle_lobe_right", "lung_lower_lobe_right"]
 sel = json.load(open("data/rider/selected.json")); budget = float(sys.argv[1]) if len(sys.argv) > 1 else 540; t0 = time.time(); only_dl = len(sys.argv) > 2
 for d in ("data/rider_ds", "data/rider_lm", "seg_rider", OUT, "data/rider/dicom"): os.makedirs(d, exist_ok=True)
+PART = [int(v) for v in os.environ.get("S2I_PART", "0/1").split("/")]; GPU = ["flock", "/tmp/rider_gpu.lock"]
 def log(*a): print(time.strftime("%H:%M:%S"), *a, flush=True)
 ids = {p: f"rider_{i + 1:02d}" for i, p in enumerate(sorted(sel))}; json.dump(ids, open("data/rider/ids.json", "w"), indent=0)
 for p in sorted(sel):
     c = ids[p]; cts = sorted(sel[p].get("ct", []), key=lambda x: x["SeriesNumber"] or 0)
-    if len(cts) != 2 or os.path.exists(f"{OUT}/{c}_dvf_ca3.npy"): continue
+    if len(cts) != 2 or os.path.exists(f"{OUT}/{c}_summary.json") or sorted(sel).index(p) % PART[1] != PART[0]: continue
     if time.time() - t0 > budget - 300: break
     try:
         for ph, x in zip(("exp", "insp"), cts):
@@ -71,25 +75,19 @@ for p in sorted(sel):
                 n = im.GetSize(); x0, x1 = max(0, l3[2] - 6), min(n[0], h3[2] + 7); y0, y1 = max(0, l3[1] - 10), min(n[1], h3[1] + 7)
                 sitk.WriteImage(im[x0:x1, y0:y1, :], f"data/rider_ds/{c}_{ph}.nii.gz")
             open(f"data/rider_ds/{c}.cropped", "w").write("1")
+            del a, b, ims, cur, im, m, lab; import gc; gc.collect()   # release the volumes before the registration steps start
         for ph in ("insp", "exp"):
             ds = f"data/rider_ds/{c}_{ph}.nii.gz"; sg = f"seg_rider/{c}_{ph}"
             if not (os.path.isdir(sg) and len(os.listdir(sg)) > 100):
-                subprocess.run(["timeout", "500", "TotalSegmentator", "-i", ds, "-o", sg, "--fast", "--device", "cpu", "-nr", "1", "-ns", "1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(GPU + ["timeout", "500", "TotalSegmentator", "-i", ds, "-o", sg, "--fast", "--device", "gpu"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             m = None
             for l in LOBES:
                 a = sitk.ReadImage(f"{sg}/{l}.nii.gz"); m = a if m is None else sitk.Or(m, a)
             sitk.WriteImage(m, f"data/rider_lm/{c}_{ph}.nii.gz")
-        if not (os.path.exists(f"{OUT}/{c}_summary.json") and os.path.exists(f"{OUT}/{c}_dvf.npy")):
-            r = subprocess.run([sys.executable, f"{P}/scripts/lung_positions.py", "data/rider_ds", "data/rider_lm", "seg_rider", OUT, c], capture_output=True, text=True)
-            log(c, "exit", r.returncode, (r.stdout.splitlines() or [r.stderr[-300:]])[0][:230])
-        for a_, b_, gs, hw in (("dvf", "dvf_ca", 4, 6), ("dvf_ca", "dvf_ca2", 4, 4), ("dvf_ca2", "dvf_ca3", 4, 4)):
-            if os.path.exists(f"{OUT}/{c}_{b_}.npy") or os.path.exists(f"{OUT}/{c}_dvf_ca3.npy"): continue
-            subprocess.run(["timeout", "400", sys.executable, f"{P}/scripts/refine_convexadam.py", "data/rider_ds", "data/rider_lm", OUT, c, a_, b_, str(gs), str(hw)], capture_output=True, text=True)
-            if not os.path.exists(f"{OUT}/{c}_{b_}.npy") and hw == 6:   # out of memory on large lungs: narrower search
-                subprocess.run(["timeout", "400", sys.executable, f"{P}/scripts/refine_convexadam.py", "data/rider_ds", "data/rider_lm", OUT, c, a_, b_, "4", "4"], capture_output=True, text=True); log(c, "first refinement pass rerun with search half-width 4")
-        for b_ in ("dvf_ca", "dvf_ca2"):
-            if os.path.exists(f"{OUT}/{c}_{b_}.npy") and os.path.exists(f"{OUT}/{c}_dvf_ca3.npy"): os.remove(f"{OUT}/{c}_{b_}.npy")
-        log(c, "refined", os.path.exists(f"{OUT}/{c}_dvf_ca3.npy"))
+        if not (os.path.exists(f"{OUT}/{c}_summary.json") and os.path.exists(f"{OUT}/{c}_dvf_ca3.npy")):
+            r = subprocess.run([sys.executable, f"{P}/scripts/register_gpu.py", "data/rider_ds", "data/rider_lm", "seg_rider", OUT, c], capture_output=True, text=True)
+            log(c, "exit", r.returncode, (r.stdout.splitlines() or [str(r.stderr)[-300:]])[0][:230])
+        log(c, "registered", os.path.exists(f"{OUT}/{c}_summary.json"))
     except Exception as e:
         log(c, "failed", repr(e)[:200])
         if "ImageFileReader" in repr(e) or "zip" in repr(e).lower():   # unreadable file from an interrupted run: download again next time
