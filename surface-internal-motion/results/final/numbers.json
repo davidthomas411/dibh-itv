@@ -1,83 +1,133 @@
 {
  "margin_table": {
   "upper lobes": {
-   "2 mm": 3.5,
-   "3 mm": 5.3,
-   "4 mm": 7.0,
-   "5 mm": 8.8
+   "2 mm": 3.2,
+   "3 mm": 4.9,
+   "4 mm": 6.5,
+   "5 mm": 8.1
   },
   "middle lobe": {
-   "2 mm": 5.0,
-   "3 mm": 7.4,
-   "4 mm": 9.9,
-   "5 mm": 12.4
+   "2 mm": 4.2,
+   "3 mm": 6.3,
+   "4 mm": 8.3,
+   "5 mm": 10.4
   },
   "lower lobes": {
-   "2 mm": 5.8,
-   "3 mm": 8.7,
-   "4 mm": 11.6,
-   "5 mm": 14.5
+   "2 mm": 5.7,
+   "3 mm": 8.5,
+   "4 mm": 11.3,
+   "5 mm": 14.2
   }
  },
  "window_table": {
   "upper lobes": {
-   "Learn2Reg": 2.5,
+   "Learn2Reg": 2.6,
    "DIR-Lab COPDgene": 3.5,
    "TCIA radiotherapy": 3.6,
-   "All": 2.8
+   "All": 3.1
   },
   "middle lobe": {
-   "Learn2Reg": 1.8,
+   "Learn2Reg": 2.0,
    "DIR-Lab COPDgene": 2.0,
-   "TCIA radiotherapy": 4.4,
-   "All": 2.0
+   "TCIA radiotherapy": 3.3,
+   "All": 2.4
   },
   "lower lobes": {
    "Learn2Reg": 1.7,
    "DIR-Lab COPDgene": 1.8,
-   "TCIA radiotherapy": 2.8,
-   "All": 1.7
+   "TCIA radiotherapy": 2.3,
+   "All": 1.8
   }
  },
- "ratio_median": {
-  "upper|Learn2Reg": 2.0,
-  "upper|DIR-Lab COPDgene": 1.45,
-  "upper|TCIA radiotherapy": 1.4,
-  "upper|All": 1.76,
-  "middle|Learn2Reg": 2.73,
-  "middle|DIR-Lab COPDgene": 2.48,
-  "middle|TCIA radiotherapy": 1.14,
-  "middle|All": 2.48,
-  "lower|Learn2Reg": 2.95,
-  "lower|DIR-Lab COPDgene": 2.83,
-  "lower|TCIA radiotherapy": 1.82,
-  "lower|All": 2.89
+ "ratio_iqr": {
+  "upper|Learn2Reg": [
+   1.32,
+   2.72
+  ],
+  "upper|DIR-Lab COPDgene": [
+   1.29,
+   2.23
+  ],
+  "upper|TCIA radiotherapy": [
+   1.07,
+   1.71
+  ],
+  "upper|All": [
+   1.17,
+   2.25
+  ],
+  "middle|Learn2Reg": [
+   1.72,
+   4.15
+  ],
+  "middle|DIR-Lab COPDgene": [
+   1.73,
+   3.06
+  ],
+  "middle|TCIA radiotherapy": [
+   1.16,
+   1.95
+  ],
+  "middle|All": [
+   1.5,
+   3.07
+  ],
+  "lower|Learn2Reg": [
+   1.7,
+   4.24
+  ],
+  "lower|DIR-Lab COPDgene": [
+   2.24,
+   3.49
+  ],
+  "lower|TCIA radiotherapy": [
+   1.75,
+   3.52
+  ],
+  "lower|All": [
+   1.75,
+   3.52
+  ]
  },
- "cases_total": 52,
- "cases_used": 37,
+ "ratio_median": {
+  "upper|Learn2Reg": 1.9,
+  "upper|DIR-Lab COPDgene": 1.45,
+  "upper|TCIA radiotherapy": 1.39,
+  "upper|All": 1.62,
+  "middle|Learn2Reg": 2.48,
+  "middle|DIR-Lab COPDgene": 2.48,
+  "middle|TCIA radiotherapy": 1.5,
+  "middle|All": 2.09,
+  "lower|Learn2Reg": 3.0,
+  "lower|DIR-Lab COPDgene": 2.83,
+  "lower|TCIA radiotherapy": 2.15,
+  "lower|All": 2.83
+ },
+ "cases_total": 60,
+ "cases_used": 45,
  "used_by_dataset": {
   "DIR-Lab COPDgene": 9,
   "Learn2Reg": 23,
-  "TCIA radiotherapy": 5
+  "TCIA radiotherapy": 13
  },
- "stage": "{('DIR-Lab COPDgene', 'refined'): 10, ('Learn2Reg', 'elastix'): 30, ('TCIA radiotherapy', 'refined'): 12}",
- "locations": 81037,
+ "stage": "{('DIR-Lab COPDgene', 'refined'): 10, ('Learn2Reg', 'refined'): 30, ('TCIA radiotherapy', 'refined'): 20}",
+ "locations": 98862,
  "marker_median": {
   "DIR-Lab COPDgene": 10.3,
   "Learn2Reg": 10.0,
-  "TCIA radiotherapy": 3.7
+  "TCIA radiotherapy": 4.8
  },
  "r_cc": {
-  "upper": -0.11,
-  "middle": 0.03,
-  "lower": 0.02
+  "upper": -0.08,
+  "middle": 0.09,
+  "lower": 0.09
  },
  "r_ap": {
-  "upper": 0.73,
-  "middle": 0.77,
-  "lower": 0.62
+  "upper": 0.76,
+  "middle": 0.79,
+  "lower": 0.71
  },
- "r_marker_surface": 0.98,
+ "r_marker_surface": 0.97,
  "landmarks": {
   "n": 3000,
   "disp_median": 22.3,
